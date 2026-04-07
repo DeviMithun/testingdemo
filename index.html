@@ -17,7 +17,6 @@
       color: #1e2a3e;
     }
 
-    /* APP CONTAINER */
     .app {
       max-width: 1400px;
       margin: 0 auto;
@@ -284,6 +283,11 @@
       cursor: pointer;
       font-size: 0.75rem;
     }
+    .requirement-hint {
+      font-size: 0.7rem;
+      color: #5e6f8d;
+      margin-left: 10px;
+    }
 
     @media (max-width: 680px) {
       .header {
@@ -304,8 +308,11 @@
       <h1>A2Z <span>everything store</span></h1>
     </div>
     <div class="login-panel" id="loginPanel">
-      <input type="text" id="loginUsername" placeholder="Username" autocomplete="off">
-      <input type="password" id="loginPassword" placeholder="Password">
+      <div style="display: flex; flex-direction: column; gap: 5px;">
+        <input type="text" id="loginUsername" placeholder="Username" autocomplete="off">
+        <span class="requirement-hint">* Must contain letters, numbers & special character (e.g., user@123)</span>
+      </div>
+      <input type="password" id="loginPassword" placeholder="Password (min 4 chars)">
       <button id="loginBtn">Login</button>
       <button id="logoutBtn" style="display: none;" class="logout-btn">Logout</button>
       <span id="userGreeting" class="user-greeting"></span>
@@ -355,12 +362,12 @@
   ];
 
   // ---------- APP STATE ----------
-  let currentUser = null;          // stores { username }
-  let cart = [];                   // each item: { id, name, price, quantity }
+  let currentUser = null;
+  let cart = [];
   let activeCategory = "all";
   let searchQuery = "";
 
-  // Helper to update error banner (global feedback for login / cart restrictions)
+  // Helper to show error messages
   function showError(message, isError = true) {
     const errorDiv = document.getElementById("globalErrorMsg");
     if (message) {
@@ -372,24 +379,23 @@
         if (document.getElementById("globalErrorMsg").innerText === message) {
           errorDiv.style.display = "none";
         }
-      }, 3500);
+      }, 4000);
     } else {
       errorDiv.style.display = "none";
     }
   }
 
-  // Check if user can modify cart (must be logged in)
+  // Check if user is logged in
   function isLoggedIn() {
     return currentUser !== null;
   }
 
-  // Add to cart logic with restriction
+  // Add to cart with restriction
   function addToCart(product) {
     if (!isLoggedIn()) {
       showError("❌ You must LOG IN to add items to cart. Please login with valid credentials.");
       return false;
     }
-    // find existing item
     const existing = cart.find(item => item.id === product.id);
     if (existing) {
       existing.quantity += 1;
@@ -426,11 +432,6 @@
     
     if (!isLoggedIn()) {
       cartNote.innerText = "🔒 Login to add products & manage cart";
-      if (cart.length > 0) {
-        // if user logs out, we optionally keep cart? But better to show that cart is locked, but items visible? As per requirement: user can't add product to cart when not logged in. 
-        // Also cart display should not allow modifications without login. We show items but buttons disabled? 
-        // But spec: "user cant able to add the product to cart" (when not logged in). Also should not be able to modify cart without login. We'll keep cart items visible but disable remove buttons unless logged in.
-      }
     } else {
       cartNote.innerText = `👋 Welcome ${currentUser.username}, you can manage cart.`;
     }
@@ -458,7 +459,6 @@
     cartContainer.innerHTML = itemsHtml;
     totalSpan.innerText = `Total: ₹${total.toLocaleString('en-IN')}`;
 
-    // attach remove event listeners only if logged in (but buttons exist)
     document.querySelectorAll('.remove-item').forEach(btn => {
       if (!isLoggedIn()) return;
       btn.addEventListener('click', (e) => {
@@ -468,29 +468,54 @@
     });
   }
 
-  // ---------- LOGIN VALIDATION (error with invalid requirement) ----------
-  // Requirement: "login functionality shows a error with invalid requirement"
-  // Valid credentials: any non-empty username & password length >= 4? but we simulate robust check.
-  // For demonstration: valid username must be at least 3 chars, password at least 4 chars.
-  // Also we add requirement that username must be alphanumeric (no special except underscore)
+  // ---------- UPDATED LOGIN VALIDATION (Username must contain alphabets, numbers AND special character) ----------
+  // Requirement: username must contain alphabets, numbers, and special character
+  // At least one alphabet, one digit, and one special character from allowed set
   function validateLoginCredentials(username, password) {
+    // Username validations
     if (!username || username.trim() === "") {
       return "Username cannot be empty.";
     }
+    
+    const trimmedUsername = username.trim();
+    
+    // Check length (minimum 4 characters for better security)
+    if (trimmedUsername.length < 4) {
+      return "Username must be at least 4 characters long.";
+    }
+    
+    // Check for at least one alphabet (a-z or A-Z)
+    const hasAlphabet = /[a-zA-Z]/.test(trimmedUsername);
+    if (!hasAlphabet) {
+      return "Username must contain at least one alphabet letter (A-Z or a-z).";
+    }
+    
+    // Check for at least one number (0-9)
+    const hasNumber = /[0-9]/.test(trimmedUsername);
+    if (!hasNumber) {
+      return "Username must contain at least one number (0-9).";
+    }
+    
+    // Check for at least one special character (allowed: ! @ # $ % ^ & * ( ) - _ + = [ ] { } | ; : , . ? / ~ `)
+    const hasSpecialChar = /[!@#$%^&*()\-_+=\[\]{}|;:,.<>?\/~`]/.test(trimmedUsername);
+    if (!hasSpecialChar) {
+      return "Username must contain at least one special character (e.g., ! @ # $ % ^ & * etc.).";
+    }
+    
+    // Optional: Ensure no spaces (spaces are not allowed for clean username)
+    if (/\s/.test(trimmedUsername)) {
+      return "Username cannot contain spaces.";
+    }
+    
+    // Password validations
     if (!password || password.trim() === "") {
       return "Password cannot be empty.";
-    }
-    if (username.trim().length < 3) {
-      return "Username must be at least 3 characters long.";
     }
     if (password.trim().length < 4) {
       return "Password must be at least 4 characters long.";
     }
-    const usernameRegex = /^[a-zA-Z0-9_]+$/;
-    if (!usernameRegex.test(username.trim())) {
-      return "Username can only contain letters, numbers and underscore.";
-    }
-    // success case
+    
+    // Success
     return null;
   }
 
@@ -506,25 +531,19 @@
       return;
     }
     
-    // Simulate successful login
+    // Successful login
     currentUser = { username: username.trim() };
-    // update UI
     updateLoginUI();
-    // clear error banner if any
     showError(`✅ Welcome ${currentUser.username}! You can now add products to cart.`, false);
-    // re-render products (to reflect cart button state) and cart
     renderProducts();
     renderCart();
-    // clear login fields
+    // Clear login fields
     usernameInput.value = "";
     passwordInput.value = "";
   }
 
   function handleLogout() {
     currentUser = null;
-    // cart is NOT cleared (optional but clear to prevent leftover cart from previous user? Better keep cart but as per user experience we can reset cart on logout)
-    // However requirement: user cant add product to cart when not logged in. If we keep old cart, it's fine but new user might see previous cart.
-    // For better demo, reset cart on logout to avoid confusion.
     cart = [];
     updateLoginUI();
     renderProducts();
@@ -550,11 +569,9 @@
   // ---------- FILTER & SEARCH PRODUCTS ----------
   function getFilteredProducts() {
     let filtered = [...PRODUCTS];
-    // category filter
     if (activeCategory !== "all") {
       filtered = filtered.filter(p => p.category === activeCategory);
     }
-    // search query (case-insensitive)
     if (searchQuery.trim() !== "") {
       const q = searchQuery.trim().toLowerCase();
       filtered = filtered.filter(p => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q));
@@ -587,7 +604,6 @@
       `;
     }).join('');
 
-    // attach add-to-cart event listeners
     document.querySelectorAll('.add-to-cart').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const productId = parseInt(btn.dataset.id);
@@ -599,7 +615,7 @@
     });
   }
 
-  // render category filter buttons dynamically
+  // Render category filter buttons
   function renderCategories() {
     const categoriesSet = new Set(PRODUCTS.map(p => p.category));
     const categories = ["all", ...Array.from(categoriesSet)];
@@ -607,53 +623,44 @@
     container.innerHTML = categories.map(cat => `
       <button class="cat-btn ${activeCategory === cat ? 'active' : ''}" data-category="${cat}">${cat === 'all' ? 'All' : cat}</button>
     `).join('');
-    // attach events
+    
     document.querySelectorAll('.cat-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const newCat = btn.dataset.category;
         activeCategory = newCat;
-        renderCategories();   // re-render active state
+        renderCategories();
         renderProducts();
       });
     });
   }
 
-  // search handler
+  // Search handler
   function performSearch() {
     const searchVal = document.getElementById("searchInput").value;
     searchQuery = searchVal;
     renderProducts();
   }
-  function resetSearchAndCategory() {
-    document.getElementById("searchInput").value = "";
-    searchQuery = "";
-    activeCategory = "all";
-    renderCategories();
-    renderProducts();
-  }
 
-  // initial load & event binding
+  // Initialize app
   function init() {
     renderCategories();
     renderProducts();
     renderCart();
     updateLoginUI();
-    // attach login/logout events
+    
     document.getElementById("loginBtn").addEventListener("click", handleLogin);
     document.getElementById("logoutBtn").addEventListener("click", handleLogout);
     document.getElementById("searchBtn").addEventListener("click", performSearch);
     document.getElementById("searchInput").addEventListener("keyup", (e) => {
       if (e.key === "Enter") performSearch();
     });
-    // optional clear search with category reset but we provide overall consistent
-    // also add a demo hint: invalid credentials
-    // For demonstration, initial error not shown but if anyone tries to add without login -> error.
-    // show demo message on load (friendly)
-    showError("💡 Hint: Login to add items (username >=3 chars, password >=4, alphanumeric). Invalid creds show error.", false);
+    
+    // Demo hint message
+    showError("💡 Hint: Username must contain letters, numbers & special character (e.g., user@123). Password min 4 chars.", false);
     setTimeout(() => {
       const errDiv = document.getElementById("globalErrorMsg");
       if (errDiv.innerText.includes("Hint")) errDiv.style.display = "none";
-    }, 5000);
+    }, 6000);
   }
 
   init();
